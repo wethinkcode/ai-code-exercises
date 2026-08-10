@@ -1,8 +1,11 @@
 import argparse
+import logging
 from datetime import datetime, timedelta
 
 from models import TaskPriority, Task, TaskStatus
 from storage import TaskStorage
+
+logger = logging.getLogger(__name__)
 
 
 class TaskManager:
@@ -17,7 +20,7 @@ class TaskManager:
             try:
                 due_date = datetime.strptime(due_date_str, "%Y-%m-%d")
             except ValueError:
-                print("Invalid date format. Use YYYY-MM-DD")
+                logger.warning("Invalid date format '%s'. Use YYYY-MM-DD", due_date_str)
                 return None
 
         task = Task(title, description, priority, due_date, tags)
@@ -58,7 +61,7 @@ class TaskManager:
             due_date = datetime.strptime(due_date_str, "%Y-%m-%d")
             return self.storage.update_task(task_id, due_date=due_date)
         except ValueError:
-            print("Invalid date format. Use YYYY-MM-DD")
+            logger.warning("Invalid date format '%s'. Use YYYY-MM-DD", due_date_str)
             return False
 
     def delete_task(self, task_id):
