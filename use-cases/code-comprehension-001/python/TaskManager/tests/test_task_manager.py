@@ -590,3 +590,49 @@ class TaskManagerTest(unittest.TestCase):
         self.assertFalse(result)
         task_manager.storage.get_task.assert_called_once_with("non_existent_task_id")
         task_manager.storage.save.assert_not_called()
+
+    def test_invalid_date_logging(self):
+        """Ensure invalid date parsing logs a warning and returns None"""
+        task_manager = TaskManager()
+        with self.assertLogs('task_manager', level='WARNING') as cm:
+            result = task_manager.create_task('Title', due_date_str='bad-date')
+        self.assertIsNone(result)
+        self.assertTrue(any('Invalid date format' in m for m in cm.output))
+
+    def test_storage_json_roundtrip(self):
+        """Save a task to a temp file and ensure reloaded task matches original"""
+        import tempfile, os
+        from datetime import datetime
+
+        tf = tempfile.NamedTemporaryFile(delete=False)
+        path = tf.name
+        tf.close()
+        try:
+            storage = TaskStorage(storage_path=path)
+            task = Task('RoundTrip', 'Desc', TaskPriority.HIGH, datetime(2023, 12, 31), ['a'])
+            storage.add_task(task)
+
+            # reload from disk
+            storage2 = TaskStorage(storage_path=path)
+            loaded = storage2.get_task(task.id)
+            self.assertIsNotNone(loaded)
+            self.assertEqual(loaded.title, task.title)
+            self.assertEqual(loaded.description, task.description)
+            self.assertEqual(loaded.priority, task.priority)
+            self.assertEqual(loaded.status, task.status)
+            self.assertEqual(loaded.due_date.isoformat(), task.due_date.isoformat())
+            self.assertEqual(loaded.tags, task.tags)
+        finally:
+            try:
+                os.remove(path)
+            except Exception:
+                pass
+
+    def test_task_update_normalization(self):
+        """Ensure Task.update normalizes priority and status values"""
+        task = Task('T')
+        task.update(priority=2, status='done')
+        self.assertIsInstance(task.priority, TaskPriority)
+        self.assertEqual(task.priority, TaskPriority(2))
+        self.assertIsInstance(task.status, TaskStatus)
+        self.assertEqual(task.status, TaskStatus.DONE)

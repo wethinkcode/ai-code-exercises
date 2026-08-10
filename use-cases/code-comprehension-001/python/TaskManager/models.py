@@ -31,7 +31,39 @@ class Task:
 
     def update(self, **kwargs):
         for key, value in kwargs.items():
-            if hasattr(self, key):
+            # Normalize priority updates
+            if key == 'priority':
+                try:
+                    if isinstance(value, TaskPriority):
+                        self.priority = value
+                    elif isinstance(value, int):
+                        self.priority = TaskPriority(value)
+                    elif isinstance(value, str):
+                        # try numeric string first, then enum name
+                        try:
+                            self.priority = TaskPriority(int(value))
+                        except ValueError:
+                            self.priority = TaskPriority[value.upper()]
+                except Exception:
+                    # ignore invalid priority values
+                    continue
+
+            # Normalize status updates
+            elif key == 'status':
+                try:
+                    if isinstance(value, TaskStatus):
+                        self.status = value
+                    elif isinstance(value, str):
+                        try:
+                            self.status = TaskStatus(value)
+                        except ValueError:
+                            self.status = TaskStatus[value.upper()]
+                except Exception:
+                    # ignore invalid status values
+                    continue
+
+            # Generic setattr for other attributes
+            elif hasattr(self, key):
                 setattr(self, key, value)
         self.updated_at = datetime.now()
 
